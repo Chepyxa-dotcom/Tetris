@@ -1,6 +1,6 @@
 import pygame
 import sys
-import random
+from pieces import SHAPES, COLORS, create_piece
 
 from settings import (
     WINDOW_WIDTH,
@@ -31,30 +31,13 @@ piece_x = 4
 piece_y = 0
 piece_pixel_y = 0.0
 fall_speed = 90
+normal_fall_speed = 90
+fast_fall_speed = 500
 
-SHAPES = [
-    [(0, 0), (1, 0), (2, 0), (3, 0)],
-    [(0, 0), (1, 0), (0, 1), (1, 1)],
-    [(0, 0), (1, 0), (2, 0), (1, 1)],
-    [(0, 0), (0, 1), (0, 2), (1, 2)],
-    [(1, 0), (1, 1), (1, 2), (0, 2)],
-    [(1, 0), (2, 0), (0, 1), (1, 1)],
-    [(0, 0), (1, 0), (1, 1), (2, 1)]
-]
 
-COLORS = [
-    (0, 220, 220),
-    (240, 220, 0),
-    (180, 70, 220),
-    (255, 140, 0),
-    (50, 80, 230),
-    (50, 220, 80),
-    (230, 50, 50)
-]
+piece_shape, piece_color, piece_index = create_piece()
 
-piece_index = random.randrange(len(SHAPES))
-piece_shape = SHAPES[piece_index]
-piece_color = COLORS[piece_index]
+next_piece_shape, next_piece_color, next_piece_index = create_piece()
 
 last_fall=pygame.time.get_ticks()
 locked_blocks=[]
@@ -99,7 +82,10 @@ while running:
 
         if event.type == pygame.QUIT:
             running = False
+        
         if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_DOWN:
+                fall_speed = fast_fall_speed
             if event.key == pygame.K_RIGHT:
                 if can_move(piece_x + 1, piece_y, piece_shape):
                     piece_x += 1
@@ -120,6 +106,9 @@ while running:
 
                 if can_move(piece_x, piece_y, rotated_shape):
                      piece_shape = rotated_shape
+        if event.type == pygame.KEYUP:
+            if event.key == pygame.K_DOWN:
+                fall_speed = normal_fall_speed
             
 
     # Заливка фона
@@ -128,6 +117,10 @@ while running:
     current_time=pygame.time.get_ticks()
     current_time = pygame.time.get_ticks()
     delta_time = clock.get_time() / 1000
+    normal_fall_speed = min(90 + (score // 500) * 10, 250)
+
+    if fall_speed != fast_fall_speed:
+        fall_speed = normal_fall_speed
 
     if can_move(piece_x, piece_y + 1, piece_shape):
         piece_pixel_y += fall_speed * delta_time
@@ -150,10 +143,17 @@ while running:
         piece_y = 0
         piece_x = 4
         piece_pixel_y = 0
+        fall_speed = normal_fall_speed
 
-        piece_index = random.randrange(len(SHAPES))
-        piece_shape = SHAPES[piece_index]
-        piece_color = COLORS[piece_index]
+        
+        piece_shape = next_piece_shape
+        piece_color = next_piece_color
+        piece_index = next_piece_index
+
+        next_piece_shape, next_piece_color, next_piece_index = create_piece()
+
+        if not can_move(piece_x, piece_y, piece_shape):
+            running = False
     for row in range(20):
         for col in range(10):
             cell_rect = pygame.Rect(
@@ -183,6 +183,21 @@ while running:
     score_font = pygame.font.SysFont("Arial", 28)
     score_text = score_font.render(f"Счёт: {score}", True, WHITE)
     screen.blit(score_text, (570, 180))
+    next_font = pygame.font.SysFont("Arial", 28)
+    next_text = next_font.render("NEXT:", True, WHITE)
+    screen.blit(next_text, (570, 260))
+    for block_x, block_y in next_piece_shape:
+        cell_rect = pygame.Rect(
+            570 + block_x * 30,
+            310 + block_y * 30,
+            30,
+            30
+        )
+        pygame.draw.rect(screen, next_piece_color, cell_rect)
+        pygame.draw.rect(screen, WHITE, cell_rect, 1)
+        
+    pygame.draw.rect(screen, next_piece_color, cell_rect)
+    pygame.draw.rect(screen, WHITE, cell_rect, 1)
 
     
 
@@ -199,5 +214,18 @@ while running:
     pygame.display.flip()
 
 # Завершение игры
+if not running:
+    screen.fill(BACKGROUND_COLOR)
+
+    game_over_font = pygame.font.SysFont("Arial", 60, bold=True)
+    game_over_text = game_over_font.render("GAME OVER", True, (255, 50, 50))
+
+    text_rect = game_over_text.get_rect(
+        center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2)
+    )
+
+    screen.blit(game_over_text, text_rect)
+    pygame.display.flip()
+    pygame.time.wait(300)
 pygame.quit()
 sys.exit()
