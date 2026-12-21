@@ -1,6 +1,7 @@
 import pygame
 import sys
 from pieces import SHAPES, COLORS, create_piece
+from game import can_move, clear_lines
 
 from settings import (
     WINDOW_WIDTH,
@@ -42,37 +43,7 @@ next_piece_shape, next_piece_color, next_piece_index = create_piece()
 last_fall=pygame.time.get_ticks()
 locked_blocks=[]
 score = 0
-def can_move(x,y,shape):
-    for block_x, block_y in shape:
-        new_x=x+block_x
-        new_y=y+block_y
-
-        if new_x<0 or new_x>=10:
-            return False
-        if new_y>=20:
-            return False
-        for locked_x,locked_y,color in locked_blocks:
-            if new_x==locked_x and new_y==locked_y:
-                return False
-    return True        
-def clear_lines():
-    global locked_blocks, score
-
-    new_blocks = []
-    cleared = 0
-
-    for y in range(19, -1, -1):
-        row = [block for block in locked_blocks if block[1] == y]
-
-        if len(set(block[0] for block in row)) == 10:
-            cleared += 1
-        else:
-            for x, block_y, color in row:
-                new_blocks.append((x, block_y + cleared, color))
-
-    locked_blocks = new_blocks
-    points = [0, 100, 300, 500, 800]
-    score += points[cleared]
+  
 while running:
 
     clock.tick(FPS)
@@ -87,11 +58,11 @@ while running:
             if event.key == pygame.K_DOWN:
                 fall_speed = fast_fall_speed
             if event.key == pygame.K_RIGHT:
-                if can_move(piece_x + 1, piece_y, piece_shape):
+                if can_move(piece_x + 1, piece_y, piece_shape, locked_blocks):
                     piece_x += 1
 
             if event.key == pygame.K_LEFT:
-                if can_move(piece_x - 1, piece_y, piece_shape):
+                if can_move(piece_x - 1, piece_y, piece_shape, locked_blocks):
                     piece_x -= 1
 
             if event.key == pygame.K_UP:
@@ -104,7 +75,7 @@ while running:
                 ]
                     
 
-                if can_move(piece_x, piece_y, rotated_shape):
+                if can_move(piece_x, piece_y, rotated_shape, locked_blocks):
                      piece_shape = rotated_shape
         if event.type == pygame.KEYUP:
             if event.key == pygame.K_DOWN:
@@ -122,7 +93,7 @@ while running:
     if fall_speed != fast_fall_speed:
         fall_speed = normal_fall_speed
 
-    if can_move(piece_x, piece_y + 1, piece_shape):
+    if can_move(piece_x, piece_y + 1, piece_shape, locked_blocks):
         piece_pixel_y += fall_speed * delta_time
 
         while piece_pixel_y >= 30:
@@ -138,7 +109,7 @@ while running:
                 piece_color
             ))
 
-        clear_lines()
+        locked_blocks, score = clear_lines(locked_blocks, score)
 
         piece_y = 0
         piece_x = 4
@@ -152,7 +123,7 @@ while running:
 
         next_piece_shape, next_piece_color, next_piece_index = create_piece()
 
-        if not can_move(piece_x, piece_y, piece_shape):
+        if not can_move(piece_x, piece_y, piece_shape, locked_blocks):
             running = False
     for row in range(20):
         for col in range(10):
